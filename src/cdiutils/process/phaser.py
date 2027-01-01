@@ -1064,9 +1064,10 @@ class PhasingResultAnalyser:
                     with silx.io.h5py_utils.File(result, "r") as file:
                         data = file["entry_1/data_1/data"][()]
                         support = file["entry_1/image_1/support"][()]
+                        threshold = file["entry_1/image_1/process_1/configuration/support_threshold"][()]
 
                 run = extract_run_info(result)[0]
-                title = f"Phasing results, run {run}"
+                title = f"Run {run} with shrinkwrap theshold {threshold:.3f}"
                 self.plot_phasing_result(data, support, title, plot_phase)
 
     def select_best_candidates(

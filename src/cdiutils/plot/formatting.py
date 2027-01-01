@@ -16,7 +16,7 @@ from cdiutils.plot.colormap import AVAILABLE_2D_CMAPS, complex_to_rgb
 FONT_DIR = Path(sys.prefix) / "fonts"
 
 if FONT_DIR.exists():
-    for font_file in FONT_DIR.glob("Aptos*.ttf"):
+    for font_file in FONT_DIR.glob("Arial*.ttf"):
         font_manager.fontManager.addfont(str(font_file))
     
 # Planes are given with the indexing convention,
@@ -458,8 +458,8 @@ def update_plot_params(
             "image.interpolation": "none",
             # "font.family": "sans-serif",
             # "font.sans-serif": ["DejaVu Sans", "Liberation Sans"],
-            "font.family": "Aptos",
-            "font.sans-serif": ["Aptos"],
+            "font.family": "Arial",
+            "font.sans-serif": ["Arial"],
             "figure.figsize": (4.5, 3.0),
         }
 
@@ -478,8 +478,8 @@ def update_plot_params(
             "image.interpolation": "none",
             # "font.family": "sans-serif",
             # "font.sans-serif": ["DejaVu Sans", "Liberation Sans"],
-            "font.family": "Aptos",
-            "font.sans-serif": ["Aptos"],
+            "font.family": "Arial",
+            "font.sans-serif": ["Arial"],
             "figure.figsize": (4.5, 3.0),
         }
     elif style == "thesis":
@@ -521,8 +521,8 @@ def update_plot_params(
                     "mathtext.default": "regular",
                     # "font.family": "sans-serif",
                     # "font.sans-serif": ["Liberation Sans"],
-                    "font.family": "Aptos",
-                    "font.sans-serif": ["Aptos"],
+                    "font.family": "Arial",
+                    "font.sans-serif": ["Arial"],
                 }
             )
 
@@ -560,16 +560,16 @@ def update_plot_params(
         }
     )
     plt.rcParams.update({
-        "font.family": "Aptos",
-        "font.sans-serif": ["Aptos"],
-        "font.serif": ["Aptos"],
-        "font.cursive": ["Aptos"],
-        "font.fantasy": ["Aptos"],
+        "font.family": "Arial",
+        "font.sans-serif": ["Arial"],
+        "font.serif": ["Arial"],
+        "font.cursive": ["Arial"],
+        "font.fantasy": ["Arial"],
         "mathtext.fontset": "custom",
-        "mathtext.rm": "Aptos",
-        "mathtext.it": "Aptos:italic",
-        "mathtext.bf": "Aptos:bold",
-        "mathtext.cal": "Aptos",
+        "mathtext.rm": "Arial",
+        "mathtext.it": "Arial:italic",
+        "mathtext.bf": "Arial:bold",
+        "mathtext.cal": "Arial",
     })
     plt.rcParams.update(**kwargs)
 

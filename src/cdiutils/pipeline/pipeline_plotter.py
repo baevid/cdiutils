@@ -2,6 +2,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm, Normalize
+from matplotlib.transforms import Bbox
 
 from cdiutils.analysis.stats import get_histogram, plot_histogram
 from cdiutils.plot.formatting import (
@@ -528,6 +529,7 @@ class PipelinePlotter:
         exp_data_q_grid: np.ndarray,
         title: str = None,
         save: str = None,
+        object_background_percentile: float = None,
     ) -> tuple[plt.Figure, plt.Axes]:
         """
         Compare FFT of final object with experimental orthogonalised data.
@@ -556,13 +558,32 @@ class PipelinePlotter:
             )
             for i in range(3)
         ]
-
+                
         obj = symmetric_pad(obj, output_shape=shape)
         obj_fft = np.abs(
             np.fft.fftshift(
                 np.fft.fftn(np.fft.ifftshift(obj))
             )
         ) ** 2 # We want to plot the intensity
+
+        # Optionally subtract background from object FFT
+        if object_background_percentile is not None:
+            if not 0 <= object_background_percentile <= 100:
+                raise ValueError(
+                    "object_background_percentile must be between 0 and 100."
+                )
+        
+            background_level = np.percentile(
+                obj_fft, object_background_percentile
+            )
+        
+            obj_fft = np.maximum(obj_fft - background_level, 0)
+        
+            print(
+                f"Subtracted object FFT background "
+                f"(percentile={object_background_percentile}, "
+                f"intensity={background_level:.3e})"
+            )
 
         q_spacing = [q[1] - q[0] for q in obj_q_grid]
         q_centre = tuple(obj_q_grid[i].mean() for i in range(3))
@@ -572,6 +593,7 @@ class PipelinePlotter:
             voxel_size=q_spacing,
             data_centre=q_space_shift,
             norm=LogNorm(1),
+            # norm=shared_norm,
             convention="xu",
             show=False,
         )
@@ -584,10 +606,12 @@ class PipelinePlotter:
             voxel_size=q_spacing,
             data_centre=q_centre,
             norm=LogNorm(1),
+            # norm=shared_norm,
             convention="xu",
             show=False,
         )
-        fig, axes = plt.subplots(2, 3, layout="tight", figsize=(6, 4))
+        fig, axes = plt.subplots(2, 3, figsize=(6, 4))
+        fig.tight_layout(rect=[0, 0, 0.90, 0.93], w_pad=2, h_pad=3.5)
         for new_axes, old_axes in zip(axes, (object_fft_axes, exp_axes)):
             for new_ax, old_ax in zip(new_axes.flat, old_axes.flat):
                 # replot with same configuration
@@ -600,6 +624,30 @@ class PipelinePlotter:
                     origin=im.origin,
                 )
                 new_ax.axis(old_ax.axis())
+       
+        # Add individual colorbars aligned with each row
+        for row in range(2):
+        
+            # Get the bounding box encompassing all three subplots
+            bbox = Bbox.union([
+                ax.get_position() for ax in axes[row, :]
+            ])
+        
+            # Create colorbar axis aligned with the subplot row
+            cbar_ax = fig.add_axes([
+                0.88,       # x position
+                bbox.y0,    # bottom aligned with subplot row
+                0.02,       # width
+                bbox.height # same height as subplot row
+            ])
+        
+            im = axes[row, 0].get_images()[0]
+        
+            fig.colorbar(
+                im,
+                cax=cbar_ax,
+                label="Intensity (a.u.)",
+            )
 
         # Match the calculated FFT axis limits to the experimental data
         for ax_top, ax_bottom in zip(axes[0], axes[1]):
@@ -609,10 +657,10 @@ class PipelinePlotter:
         add_labels(axes[0], space="rcp", convention="xu")
         add_labels(axes[1], space="rcp", convention="xu")
 
-        axes[0, 1].set_title("FFT of the final object")
-        axes[1, 1].set_title("Orthogonalised experimental data")
+        axes[0, 1].set_title("FFT of the final object", pad=4)
+        axes[1, 1].set_title("Orthogonalised experimental data", pad=4)
 
-        fig.suptitle(title)
+        fig.suptitle(title, y=0.99)
         if save is not None:
             save_fig(fig, save, transparent=False)
         return fig, axes

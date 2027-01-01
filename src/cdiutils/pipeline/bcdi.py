@@ -2035,32 +2035,37 @@ reconstruction (best solution).""",
         displacement, strain, d-spacing, lattice parameter).
 
         Args:
-            **params: optional parameters to override instance params.
-                Common overrides:
-                - 'voxel_size': target voxel size (nm)
-                - 'isosurface': support threshold (0-1)
-                - 'apodize': window function ('blackman', 'hann', etc.)
-                - 'flip': flip reconstruction (complex conjugate)
-                - 'convention': 'xu' or 'cxi'
-                - 'handle_defects': enable defect-aware processing
-                - 'identify_dislocations': detect dislocation lines and build a graph
-                - 'dislocation_circulation_threshold': minimum phase circulation (rad)
-                - 'dislocation_min_length_nm': minimum graph component length (nm)
-                - 'amplitude_morph_close': apply morphological closing
-                  to the reconstruction amplitude and support
-                - 'amplitude_morph_close_size': size of the structuring
-                  element used for morphological closing (voxels)
-                - 'amplitude_vmin', 'amplitude_vmax': amplitude plot limits
-                - 'phase_vmin', 'phase_vmax': phase plot limits
-                - 'displacement_vmin', 'displacement_vmax': displacement
-                  plot limits
-                - 'strain_vmin', 'strain_vmax': heterogeneous strain
-                  plot limits
-                - 'lattice_parameter_vmin', 'lattice_parameter_vmax':
-                  lattice parameter plot limits
-                - 'shear_vmin', 'shear_vmax': shear displacement plot limits
-                - 'strain_histogram_vmin', 'strain_histogram_vmax':
-                  strain histogram axis limits
+            **params: optional parameters overriding the pipeline defaults.
+
+                Postprocessing:
+                - 'voxel_size': target voxel size (nm).
+                - 'isosurface': support threshold (0-1).
+                - 'apodize': window function ('blackman', 'hann', etc.).
+                - 'flip': flip reconstruction (complex conjugate).
+                - 'convention': coordinate convention ('cxi' or 'nexus').
+                - 'amplitude_morph_close': apply morphological closing.
+                - 'amplitude_morph_close_size': structuring element size (voxels).
+
+                Defect analysis:
+                - 'handle_defects': enable defect-aware phase/strain processing.
+                - 'identify_dislocations': detect dislocation lines and build a graph.
+                - 'dislocation_circulation_threshold': minimum phase circulation (rad).
+                - 'dislocation_min_length_nm': minimum graph component length (nm).
+
+                Visualisation:
+                - 'amplitude_vmin', 'amplitude_vmax': amplitude colour limits.
+                - 'phase_vmin', 'phase_vmax': phase colour limits.
+                - 'displacement_vmin', 'displacement_vmax': displacement colour limits.
+                - 'strain_vmin', 'strain_vmax': heterogeneous strain colour limits.
+                - 'lattice_parameter_vmin', 'lattice_parameter_vmax': lattice parameter colour limits.
+                - 'shear_vmin', 'shear_vmax': shear displacement colour limits.
+                - 'strain_histogram_vmin', 'strain_histogram_vmax': histogram axis limits.
+                - 'strain_histogram_bins': number of histogram bins.
+
+                Background correction:
+                - 'object_background_percentile': percentile used to estimate
+                  and subtract background from the final object FFT (0-100).
+                  None disables background subtraction.
 
         Side effects:
             Updates instance attributes: reconstruction, structural_
@@ -2069,67 +2074,104 @@ reconstruction (best solution).""",
         Raises:
             ValueError: if unrecognised parameter provided.
         """
+        _path = f"{self.dump_dir}/S{self.scan}_preprocessed_data.cxi"
 
-        # Extract optional colour-bar limits
-        plot_limits = {
-            "amplitude": (
-                params.pop("amplitude_vmin", None),
-                params.pop("amplitude_vmax", None),
-            ),
-            "phase": (
-                params.pop("phase_vmin", None),
-                params.pop("phase_vmax", None),
-            ),
-            "displacement": (
-                params.pop("displacement_vmin", None),
-                params.pop("displacement_vmax", None),
-            ),
-            "het_strain": (
-                params.pop("strain_vmin", None),
-                params.pop("strain_vmax", None),
-            ),
-            "lattice_parameter": (
-                params.pop("lattice_parameter_vmin", None),
-                params.pop("lattice_parameter_vmax", None),
-            ),
-            "shear": (
-                params.pop("shear_vmin", None),
-                params.pop("shear_vmax", None),
-            ),
-            "strain_histogram": (
-                params.pop("strain_histogram_vmin", None),
-                params.pop("strain_histogram_vmax", None),
-            ),
-        }
-        shear_vmin, shear_vmax = plot_limits["shear"]
-        strain_vmin, strain_vmax = plot_limits["het_strain"]
-        strain_histogram_vmin, strain_histogram_vmax = plot_limits["strain_histogram"]
-        _path = f"{self.dump_dir}S{self.scan}_preprocessed_data.cxi"
-        # Whether to reload the pre-processing .cxi file.
+        # Validate supplied parameter names
+        if params:
+            invalid_params = [
+                p for p in params if not isparameter(p)
+            ]
+            if invalid_params:
+                raise ValueError(
+                    f"Unrecognised parameter(s): {invalid_params}. "
+                    "Possible parameter names are:\n"
+                    + "\n".join(
+                        f"- {key}"
+                        for key in DEFAULT_PIPELINE_PARAMS
+                    )
+                )
+
+        # Load parameters from the pre-processing CXI file if necessary
         if self.q_lab_pos.get("ref") is None or self.converter is None:
             self.logger.info(f"Loading parameters from:\n{_path}")
             self.update_from_file(_path)
+
+        # Apply user-supplied overrides
         if params:
-            for p in params:
-                if not isparameter(p):
-                    raise ValueError(
-                        f"Parameter '{p}' is not recognised. "
-                        "Please check the possible parameter names among:\n"
-                        + "\n".join(
-                            [
-                                f"- {key}"
-                                for key in DEFAULT_PIPELINE_PARAMS.keys()
-                            ]
-                        )
-                    )
             self.logger.info(
-                f"Additional parameters provided {params}, will update the "
-                "current dictionary of parameters."
+                f"Additional parameters provided {params}, "
+                "will update the current dictionary of parameters."
             )
             self.params.update(params)
-            if "voxel_size" in params and params["voxel_size"] is None:
-                with CXIFile(_path, "r") as cxi:
-                    self.converter = self._build_converter_from_cxi(cxi)
+
+        # Rebuild converter if voxel size is explicitly reset
+        if "voxel_size" in params and params["voxel_size"] is None:
+            with CXIFile(_path, "r") as cxi:
+                self.converter = self._build_converter_from_cxi(cxi)
+
+        # Extract plotting parameters
+        shear_vmin = self.params["shear_vmin"]
+        shear_vmax = self.params["shear_vmax"]
+
+        strain_vmin = self.params["strain_vmin"]
+        strain_vmax = self.params["strain_vmax"]
+
+        strain_histogram_vmin = self.params["strain_histogram_vmin"]
+        strain_histogram_vmax = self.params["strain_histogram_vmax"]
+
+        strain_histogram_bins = self.params["strain_histogram_bins"]
+        object_background_percentile = self.params[
+            "object_background_percentile"
+        ]
+
+        # Validate optional object background correction
+        if object_background_percentile is not None:
+            if (
+                isinstance(object_background_percentile, (bool, np.bool_))
+                or not isinstance(
+                    object_background_percentile, (int, float, np.integer, np.floating)
+                )
+                or not np.isfinite(object_background_percentile)
+                or not 0 <= object_background_percentile <= 100
+            ):
+                raise ValueError(
+                    "object_background_percentile must be a number "
+                    "between 0 and 100."
+                )
+
+        # Validate histogram parameters
+        if (
+            not isinstance(strain_histogram_bins, (int, np.integer))
+            or isinstance(strain_histogram_bins, (bool, np.bool_))
+            or strain_histogram_bins <= 0
+        ):
+            raise ValueError(
+                "strain_histogram_bins must be a positive integer."
+            )
+
+        # Validate morphological closing size
+        if self.params["amplitude_morph_close"]:
+            size = self.params["amplitude_morph_close_size"]
+
+            if (
+                not isinstance(size, (int, np.integer))
+                or isinstance(size, (bool, np.bool_))
+                or size <= 0
+            ):
+                raise ValueError(
+                    "amplitude_morph_close_size must be a positive integer."
+                )
+
+        # Validate coordinate convention
+        convention = self.params["convention"]
+
+        if not isinstance(convention, str) or convention.lower() not in (
+            "cxi",
+            "nexus",
+        ):
+            raise ValueError(
+                "convention must be either 'cxi' or 'nexus'."
+            )
 
         # Load the reconstruction mode
         _path = f"{self.dump_dir}/S{self.scan}_pynx_reconstruction_mode.cxi"
@@ -2327,7 +2369,25 @@ reconstruction (best solution).""",
             voxel_size=self.params["voxel_size"],
             convention=self.params["convention"],
             save=dump_file_tmpl.format("summary_plot"),
-            plot_limits=plot_limits,
+            plot_limits={
+                "amplitude": (
+                    self.params["amplitude_vmin"],
+                    self.params["amplitude_vmax"],
+                ),
+                "phase": (
+                    self.params["phase_vmin"],
+                    self.params["phase_vmax"],
+                ),
+                "displacement": (
+                    self.params["displacement_vmin"],
+                    self.params["displacement_vmax"],
+                ),
+                "het_strain": (strain_vmin, strain_vmax),
+                "lattice_parameter": (
+                    self.params["lattice_parameter_vmin"],
+                    self.params["lattice_parameter_vmax"],
+                ),
+            },
             **to_plot,
         )
         PipelinePlotter.summary_plot(
@@ -2337,9 +2397,9 @@ reconstruction (best solution).""",
             convention=self.params["convention"],
             save=dump_file_tmpl.format("strain_methods"),
             plot_limits={
-                "het_strain": plot_limits["het_strain"],
-                "het_strain_from_dspacing": plot_limits["het_strain"],
-                "het_strain_with_ramp": plot_limits["het_strain"],
+                "het_strain": (strain_vmin, strain_vmax),
+                "het_strain_from_dspacing": (strain_vmin, strain_vmax),
+                "het_strain_with_ramp": (strain_vmin, strain_vmax),
             },
             **{
                 k: self.structural_props[k]
@@ -2381,12 +2441,15 @@ reconstruction (best solution).""",
         _, _, means, fwhms = PipelinePlotter.strain_statistics(
             self.structural_props["het_strain_from_dspacing"],
             self.structural_props["support"],
+            bins=strain_histogram_bins,
             title=f"Strain statistics, {sample_scan}",
             save=dump_file_tmpl.format("strain_statistics"),
             xlim=(
-                strain_histogram_vmin,
-                strain_histogram_vmax,
-            ) if strain_histogram_vmin is not None and strain_histogram_vmax is not None else None,
+                (strain_histogram_vmin, strain_histogram_vmax)
+                if strain_histogram_vmin is not None
+                or strain_histogram_vmax is not None
+                else None
+            ),
         )
         self.extra_info["strain_means"] = means
         self.extra_info["strain_fwhms"] = fwhms
@@ -2429,6 +2492,7 @@ reconstruction (best solution).""",
             self.converter.q_lab_shift,
             ortho_exp_intensity,
             exp_q_grid,
+            object_background_percentile=object_background_percentile,
             title=f"FFT of final object vs. experimental data, {sample_scan}",
             save=f"{self.dump_dir}/S{self.scan}_final_object_fft.png",
         )
@@ -2663,20 +2727,29 @@ reconstruction (best solution).""",
             self.logger.info(f"Dislocation graph saved to {graph_path}.")
         
             # Also export the dislocation graph as VTK PolyData.
-            if IS_VTK_AVAILABLE:       
-                vtp_path = (
-                    f"{self.dump_dir}/S{self.scan}_dislocation_graph.vtp"
-                )
-                save_dislocation_graph_as_vtp(
-                    self.dislocation_graph,
-                    vtp_path,
-                    radius_nm=2.0,
-                    resolution=1,
-                )
-                self.logger.info(
-                    f"Dislocation graph saved to {vtp_path}."
-                )
-
+            if IS_VTK_AVAILABLE:
+                if (
+                    self.dislocation_graph is not None
+                    and self.dislocation_graph.number_of_nodes() > 0
+                ):
+                    vtp_path = (
+                        f"{self.dump_dir}/S{self.scan}_dislocation_graph.vtp"
+                    )
+                    save_dislocation_graph_as_vtp(
+                        self.dislocation_graph,
+                        vtp_path,
+                        radius_nm=2.0,
+                        resolution=1,
+                    )
+                    self.logger.info(
+                        f"Dislocation graph saved to {vtp_path}."
+                    )
+                else:
+                    self.logger.info(
+                        "Skipping dislocation graph export: "
+                        "no dislocations were identified."
+                    )
+           
         # Save as vti
         if IS_VTK_AVAILABLE:               
             to_save_as_vti = {

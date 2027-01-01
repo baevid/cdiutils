@@ -200,7 +200,7 @@ def build_dislocation_graph(
 
     filtered_skeleton = np.zeros_like(skeleton)
     dislocation_id = 0
-    for component in nx.connected_components(graph):
+    for component in list(nx.connected_components(graph)):
         component_graph = graph.subgraph(component)
         component_used_fallback = any(
             fallback_mask[tuple(graph.nodes[node_id]["array_index"])]
