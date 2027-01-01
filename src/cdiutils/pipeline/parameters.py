@@ -46,20 +46,40 @@ DEFAULT_PIPELINE_PARAMS = {
     # === postprocessing and visualisation ===
     "voxel_size": None,  # real space voxel size in nm
     "apodize": "blackman",  # apodisation window type
-    "amplitude_morph_close": False, # to close holes in the amplitude due to defects
-    "amplitude_morph_close_size": 3, # the size to fill, as the length of a cube
-    "flip": False,  # flip reconstruction geometry
-    "isosurface": None,  # isosurface threshold for 3D plot
-    "show": False,  # display interactive plots
-    "verbose": True,  # enable verbose output
-    "debug": True,  # enable debug mode
-    "output_shape": None, # set the output shape to be default if not specified
-    "handle_defects": False,  # defect-aware phase/strain processing
-    "identify_dislocations": False,  # detect and graph dislocation lines
-    "dislocation_circulation_threshold": 0.75 * np.pi,  # radians
-    "dislocation_min_length_nm": 0.0,  # minimum graph component length
-    "orthogonalise_before_phasing": False,  # orthogonalise early
-    "convention": "cxi",  # coordinate convention ('cxi' or 'nexus')
+    "amplitude_morph_close": False,
+    "amplitude_morph_close_size": 3,
+    "flip": False,
+    "isosurface": None,
+    "show": False,
+    "verbose": True,
+    "debug": True,
+    "output_shape": None,
+    # === defect analysis ===
+    "handle_defects": False,
+    "identify_dislocations": False,
+    "dislocation_circulation_threshold": 0.75 * np.pi,
+    "dislocation_min_length_nm": 0.0,
+    # === postprocessing visualisation limits ===
+    "amplitude_vmin": None,
+    "amplitude_vmax": None,
+    "phase_vmin": None,
+    "phase_vmax": None,
+    "displacement_vmin": None,
+    "displacement_vmax": None,
+    "strain_vmin": None,
+    "strain_vmax": None,
+    "lattice_parameter_vmin": None,
+    "lattice_parameter_vmax": None,
+    "shear_vmin": None,
+    "shear_vmax": None,
+    "strain_histogram_vmin": None,
+    "strain_histogram_vmax": None,
+    "strain_histogram_bins": 50,
+    # === object background correction ===
+    "object_background_percentile": None,
+    # === coordinate conventions ===
+    "orthogonalise_before_phasing": False,
+    "convention": "cxi",
     # === PyNX phase retrieval parameters ===
     "pynx": {
         "data": None,  # input data array path

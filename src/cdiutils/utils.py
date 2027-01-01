@@ -1161,7 +1161,7 @@ def find_suitable_array_shape(
         shape = []
         for k in range(2):
             lim = np.nonzero(support_2d.sum(axis=1 - k))[0][[0, -1]]
-            s = np.ptp(lim) + pad[k] * 2
+            s = np.ptp(lim) + 1 + pad[k] * 2
             shape.append(s)
         return shape
 

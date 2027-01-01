@@ -194,9 +194,9 @@ def plot_3d_surface_projections(
     figure, axes = plt.subplots(
         2,
         3,
-        layout="tight",
         figsize=figsize,
-        gridspec_kw={"height_ratios": [1 / (1 - (cbar_pad + cbar_size)), 1]},
+        # gridspec_kw={"height_ratios": [1 / (1 - (cbar_pad + cbar_size)), 1]},
+        gridspec_kw={"height_ratios": [1, 1]},
     )
     shape = find_suitable_array_shape(support, symmetrical=False)
 
@@ -244,6 +244,23 @@ def plot_3d_surface_projections(
         image = ax.imshow(
             projection, extent=extent, origin="lower", **plot_params
         )
+        
+        # Add 5% padding around each projection
+        xlim = ax.get_xlim()
+        ylim = ax.get_ylim()
+        
+        xpad = 0.05 * abs(xlim[1] - xlim[0])
+        ypad = 0.05 * abs(ylim[1] - ylim[0])
+        
+        ax.set_xlim(
+            xlim[0] - np.sign(xlim[1] - xlim[0]) * xpad,
+            xlim[1] + np.sign(xlim[1] - xlim[0]) * xpad,
+        )
+        ax.set_ylim(
+            ylim[0] - np.sign(ylim[1] - ylim[0]) * ypad,
+            ylim[1] + np.sign(ylim[1] - ylim[0]) * ypad,
+        )
+        
         ax.set_title(v, y=0.95)
 
         # Set a new boolean for whether y-axis should be right or left
@@ -282,17 +299,38 @@ def plot_3d_surface_projections(
 
         ax.locator_params(nbins=5)
 
-    ax_divider = make_axes_locatable(axes[0, 1])
-    cax = ax_divider.append_axes("top", size=cbar_size, pad=cbar_pad)
+    figure.suptitle(title, y=0.99)
+    
+    figure.tight_layout(
+        rect=[0.02, 0.02, 0.98, 0.90],
+        pad=0.6,
+        w_pad=0.5,
+        h_pad=1.0,
+    )
+    # Position colourbar independently above the middle subplot
+    figure.canvas.draw()
+    
+    bbox = axes[0, 1].get_position()
+    
+    cbar_width = bbox.width * 0.65
+    cbar_height = 0.025
+    
+    cax = figure.add_axes([
+        bbox.x0 + (bbox.width - cbar_width) / 2,
+        bbox.y1 + 0.09,  # increased from 0.06
+        cbar_width,
+        cbar_height,
+    ])
+    
     figure.colorbar(
         image,
         cax=cax,
         extend="both",
         orientation="horizontal",
     )
-    cax.set_title(cbar_title)
-
-    figure.suptitle(title)
+    
+    cax.set_title(cbar_title, pad=3)
+    
     if save:
         save_fig(figure, path=save, transparent=False)
     return figure
